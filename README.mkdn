@@ -46,3 +46,34 @@ git merge upstream/lineage-24.0
 ```
 
 由于对 `default.xml` 只改了一行、其余全部在新文件里，冲突概率极低。
+
+## 拉取上游更新
+
+### 1. 清单仓库
+
+上游新增/删除项目时（频率低）：
+
+```bash
+./tools/merge-upstream-manifest.sh
+```
+
+然后到源码树 `repo sync`。
+
+### 2. 子项目
+
+```bash
+cd <源码树>
+repo sync -j8
+```
+
+绝大多数项目直接指向 `LineageOS/*`，`repo sync` 会自动拉到上游最新；
+我们改过的项目，本地提交会被 rebase 到上游之上。
+
+### 3. 已 fork 的项目
+
+`repo sync` 只会拉我们自己的版本。检查哪些项目需要合并上游：
+
+```bash
+./tools/merge-upstream-projects.sh           # 预览
+./tools/merge-upstream-projects.sh --apply   # 执行
+```
