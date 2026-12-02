@@ -8,7 +8,7 @@ Thor Manifest
 
 ```bash
 mkdir thor && cd thor
-repo init -u https://github.com/cy745/android.git -b thor-24.0 --git-lfs
+repo init -u https://github.com/cy745/lineageos_odin2thor_manifest.git -b thor-24.0 --git-lfs
 repo sync -j8 --force-sync --no-clone-bundle
 ```
 
