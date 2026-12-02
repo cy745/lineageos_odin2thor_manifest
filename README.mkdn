@@ -1,36 +1,48 @@
-LineageOS
-===========
+Thor Manifest
+=============
 
-Getting started
----------------
+基于 [LineageOS/android](https://github.com/LineageOS/android) 的 `lineage-24.0` 分支，
+为 AYN Thor (odin2thor) 定制。
 
-To get started with Android/LineageOS, you'll need to get familiar with [Source Control Tools](https://source.android.com/setup/develop).
+## 用法
 
-To initialize your local repository using the LineageOS trees, use a command like this:
+```bash
+mkdir thor && cd thor
+repo init -u https://github.com/cy745/android.git -b thor-24.0 --git-lfs
+repo sync -j8 --force-sync --no-clone-bundle
 ```
-repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --git-lfs
+
+同步完成后：
+
+```bash
+source build/envsetup.sh
+lunch lineage_odin2thor-bp4a-userdebug
+m bacon
 ```
-Then to sync up:
+
+## 与上游的差异
+
+| 文件 | 改动 |
+|---|---|
+| `default.xml` | 末尾新增 `<include name="snippets/thor.xml" />` 一行 |
+| `snippets/thor.xml` | 新增，声明 AYN Thor 的 7 个设备树仓库 |
+
+设备树本身来自 LineageOS 官方仓库（`LineageOS/android_device_ayn_*`、
+`LineageOS/android_hardware_ayn`、`LineageOS/android_kernel_ayn_*`），
+在 `snippets/thor.xml` 中显式声明，使 `repo sync` 一次完成，
+无需依赖 `breakfast` 的 roomservice 动态拉取。
+
+## 定制仓库覆盖
+
+当我们 fork 并修改某个仓库后，在 `snippets/thor.xml` 的「定制覆盖区」
+追加对应的 `<project>` 条目，把 `remote` 指向自己的账号即可。
+
+## 同步上游
+
+```bash
+git remote add upstream https://github.com/LineageOS/android.git
+git fetch upstream lineage-24.0
+git merge upstream/lineage-24.0
 ```
-repo sync
-```
-Please see the [LineageOS Wiki](https://wiki.lineageos.org/) for building instructions, by device.
 
-
-Submitting patches
-------------------
-Patches are always welcome! Please submit your patches via LineageOS Gerrit!
-
-Simply follow our guide on [how to submit patches](https://wiki.lineageos.org/submitting-patch-howto.html).
-
-To view the status of your and others' patches, visit [LineageOS Gerrit Code Review](https://review.lineageos.org/).
-
-
-Buildbot
---------
-
-All supported devices are built weekly and periodically as changes are committed to ensure the source trees remain buildable.
-
-You can view the current build statuses at [LineageOS Buildkite](https://buildkite.com/lineageos).
-
-Builds produced weekly by the buildbot can be downloaded from [LineageOS downloads](https://download.lineageos.org/).
+由于对 `default.xml` 只改了一行、其余全部在新文件里，冲突概率极低。

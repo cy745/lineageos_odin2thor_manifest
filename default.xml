@@ -1103,4 +1103,7 @@
   </project>
 
   <include name="snippets/lineage.xml" />
+
+  <!-- Thor 定制清单 -->
+  <include name="snippets/thor.xml" />
 </manifest>

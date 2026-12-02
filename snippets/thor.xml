@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Thor 定制清单
+  ============
+  本片段由 cy745/android 维护，在 default.xml 末尾通过 <include> 引入。
+
+  用途：
+    1. 声明 AYN Thor (odin2thor) 的设备树，使 repo sync 一次到位，
+       无需依赖 breakfast/roomservice 动态拉取 —— 保证从零构建可复现。
+    2. 后续我们把改过的仓库 fork 到自己账号后，在这里覆盖 remote，
+       未改动的仓库继续指向 LineageOS 上游，便于跟踪更新。
+
+  用法：
+    repo init -u https://github.com/cy745/android.git -b thor-24.0
+    repo sync -j8
+    source build/envsetup.sh
+    lunch lineage_odin2thor-bp4a-userdebug
+    m bacon
+-->
+<manifest>
+
+  <!-- ===== AYN Thor 设备树（LineageOS 官方仓库） ===== -->
+  <project path="device/ayn/odin2thor"
+           name="android_device_ayn_odin2thor"
+           remote="github" revision="lineage-24.0" />
+
+  <project path="device/ayn/qcs8550-common"
+           name="android_device_ayn_qcs8550-common"
+           remote="github" revision="lineage-24.0" />
+
+  <project path="hardware/ayn"
+           name="android_hardware_ayn"
+           remote="github" revision="lineage-24.0" />
+
+  <project path="kernel/ayn/qcs8550"
+           name="android_kernel_ayn_qcs8550"
+           remote="github" revision="lineage-24.0" />
+
+  <project path="kernel/ayn/qcs8550-devicetrees"
+           name="android_kernel_ayn_qcs8550-devicetrees"
+           remote="github" revision="lineage-24.0" />
+
+  <project path="kernel/ayn/qcs8550-modules"
+           name="android_kernel_ayn_qcs8550-modules"
+           remote="github" revision="lineage-24.0" />
+
+  <project path="kernel/ayn/common-modules"
+           name="android_kernel_ayn_common-modules"
+           remote="github" revision="lineage-24.0" />
+
+  <!--
+    ===== 定制覆盖区（暂空） =====
+    当我们 fork 并修改某个仓库后，在此追加形如：
+
+    <remote name="cy745" fetch="https://github.com/cy745" />
+    <project path="frameworks/base"
+             name="android_frameworks_base"
+             remote="cy745" revision="thor-24.0" />
+
+    注意：同一 path 后出现的 <project> 会覆盖前面的定义。
+  -->
+
+</manifest>
