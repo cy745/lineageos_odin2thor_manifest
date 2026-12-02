@@ -77,3 +77,23 @@ repo sync -j8
 ./tools/merge-upstream-projects.sh           # 预览
 ./tools/merge-upstream-projects.sh --apply   # 执行
 ```
+
+## 设备树清单的维护
+
+设备树仓库列表来自设备树的 `lineage.dependencies`（roomservice 用它动态拉取）。
+为了 `repo sync` 一次到位、构建可复现，我们在 `snippets/thor.xml` 中显式声明了这 7 个仓库。
+
+**注意区分两个层面：**
+
+| 层面 | 变化频率 | 处理方式 |
+|---|---|---|
+| 仓库内容 | 频繁（维护者日常提交）| `revision="lineage-24.0"` 跟踪分支，`repo sync` 自动获取 |
+| 仓库列表 | 很少（一年可能一两次）| 显式声明后需手动更新，用下面的脚本检查 |
+
+定期核对清单与上游依赖链是否一致：
+
+```bash
+./tools/check-device-deps.py
+```
+
+输出 `✅ 完全一致` 表示无需处理；若有差异会直接给出需要增删的 `<project>` 行。
