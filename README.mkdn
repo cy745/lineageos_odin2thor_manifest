@@ -4,62 +4,131 @@ Thor Manifest
 基于 [LineageOS/android](https://github.com/LineageOS/android) 的 `lineage-24.0` 分支，
 为 AYN Thor (odin2thor) 定制。
 
-## 用法
+设计目标：**保持 LineageOS 规范流程的前提下，用门禁把问题挡在昂贵操作之前。**
+
+## 标准构建流程
 
 ```bash
-mkdir thor && cd thor
+# ---- Gate A：零下载预检（秒级）----
+git clone https://github.com/cy745/lineageos_odin2thor_manifest.git
+cd lineageos_odin2thor_manifest
+./tools/preflight.sh
+
+# ---- 标准流程 ----
+mkdir ~/android/lineage && cd ~/android/lineage
 repo init -u https://github.com/cy745/lineageos_odin2thor_manifest.git -b thor-24.0 --git-lfs
-repo sync -j8 --force-sync --no-clone-bundle
-```
-
-同步完成后：
-
-```bash
+repo sync                       # ~250 GB / 2-4 小时
 source build/envsetup.sh
-lunch lineage_odin2thor-bp4a-userdebug
-m bacon
+breakfast odin2thor             # roomservice 拉设备树（规范做法）
+
+# ---- Gate B：编译前完整性检查（分钟级）----
+/path/to/lineageos_odin2thor_manifest/tools/post-sync-check.sh
+
+# ---- 编译 ----
+brunch odin2thor
 ```
 
-## 与上游的差异
+## 门禁设计
 
-| 文件 | 改动 |
+本清单把「能提前知道的事」和「要付出巨额代价才知道的事」分开：
+
+```
+T0 秒级       T1 2-4h / 250GB      T2 秒级         T3 2-6h
+预检 Gate A → repo sync → breakfast → Gate B → brunch
+   ↑                                     ↑
+   设备树/依赖/blobs                   文件真正落盘后
+   全部在此验证                        再确认一次
+```
+
+### Gate A — `tools/preflight.sh`
+
+在 `repo sync` **之前**运行，全部通过只需几秒（几个 GitHub API 请求 + 本地检查）。
+
+| 检查项 | 拦住的问题 |
 |---|---|
-| `default.xml` | 末尾新增 `<include name="snippets/thor.xml" />` 一行 |
-| `snippets/thor.xml` | 新增，声明 AYN Thor 的 7 个设备树仓库 |
+| 宿主工具（git / repo / git-lfs / python3） | 环境不全 |
+| 磁盘 ≥ 400 GB | 同步中途满盘 |
+| 内存 ≥ 32 GB（< 56 GB 警告） | 编译 OOM |
+| 设备树仓库与分支存在 | 分支名写错、上游改分支 |
+| `lineage.dependencies` 递归闭包 | 依赖不完整 |
+| 厂商 blobs 仓库与分支存在 | blobs 拿不到 |
+| `BoardConfigVendor.mk` 可达 | 设备树 include 失败 |
+| `AndroidProducts.mk` 的 lunch 目标 | lunch 格式错误 |
 
-设备树本身来自 LineageOS 官方仓库（`LineageOS/android_device_ayn_*`、
-`LineageOS/android_hardware_ayn`、`LineageOS/android_kernel_ayn_*`），
-在 `snippets/thor.xml` 中显式声明，使 `repo sync` 一次完成，
-无需依赖 `breakfast` 的 roomservice 动态拉取。
+**严格模式**：任何一项失败即 `exit 1`，不会开始 250 GB 的下载。
 
-## 定制仓库覆盖
+### Gate B — `tools/post-sync-check.sh`
 
-当我们 fork 并修改某个仓库后，在 `snippets/thor.xml` 的「定制覆盖区」
-追加对应的 `<project>` 条目，把 `remote` 指向自己的账号即可。
+在 `breakfast` 之后、`brunch` 之前运行。
 
-## 同步上游
+| 检查项 | 拦住的问题 |
+|---|---|
+| 7 个设备树目录非空 | `breakfast` 未执行或失败 |
+| `lineage_odin2thor.mk` / `AndroidProducts.mk` | 产品配置缺失 |
+| `vendor/ayn/qcs8550-common/` + `BoardConfigVendor.mk` | blobs 缺失 |
+| `proprietary/` 文件数 > 100 | blobs 不完整 |
+| 内核源码树有效 | 内核缺失 |
+| 磁盘 ≥ 100 GB | 编译空间不足 |
 
-```bash
-git remote add upstream https://github.com/LineageOS/android.git
-git fetch upstream lineage-24.0
-git merge upstream/lineage-24.0
+**严格模式**：任何一项失败即 `exit 1`。
+
+## 与上游的关系
+
+| 内容 | 来源 | 维护方式 |
+|---|---|---|
+| Android 框架 / 系统应用 | `LineageOS/*` | `repo sync` 自动跟随 |
+| **设备树 / 内核 / hardware** | `LineageOS/android_device_ayn_*` 等 | **由 `breakfast` 经 roomservice 拉取**，不在清单里硬编码 |
+| **厂商 blobs** | `TheMuppets/proprietary_vendor_ayn_qcs8550-common` | 在 `snippets/thor.xml` 中声明（roomservice 不处理 vendor） |
+| 我们的定制 | `cy745/*`（按需 fork） | 在 `snippets/thor.xml` 的覆盖区声明 |
+
+### 为什么设备树不写进清单
+
+LineageOS 官方清单里没有任何设备树，全靠 `breakfast` 时的 roomservice 从
+`device/ayn/odin2thor/lineage.dependencies` 解析。硬编码进清单会偏离规范，
+且上游增删依赖时需要手动同步。
+
+早期版本曾把 7 个设备树写死在清单中（为了让 `repo sync` 一次到位），
+后来改为本方案：**设备树交给 roomservice，用 Gate A 提前验证可行性**，
+既保持规范，又能在零下载阶段发现缺失。
+
+### 为什么 blobs 必须写进清单
+
+`roomservice.py` 只处理 `lineage.dependencies`，**完全不处理 TheMuppets 的 vendor 仓库**。
+而设备树 `BoardConfigCommon.mk` 里有：
+
+```makefile
+include vendor/ayn/qcs8550-common/BoardConfigVendor.mk
 ```
 
-由于对 `default.xml` 只改了一行、其余全部在新文件里，冲突概率极低。
+缺了它 `breakfast` 会报错退出。官方 wiki 让用户跑 `extract-files.py`（需要一台
+运行同版本 LineageOS 的真机），我们用 TheMuppets 的预提取仓库替代，原因：
+
+- 无需真机
+- 版本固定，构建可复现
+- LineageOS 官方构建同样使用 TheMuppets 的 blob 仓库
+
+## 定制覆盖
+
+当我们 fork 并修改某个仓库后，在 `snippets/thor.xml` 的覆盖区追加：
+
+```xml
+<remote name="cy745" fetch="https://github.com/cy745" />
+<project path="frameworks/base"
+         name="android_frameworks_base"
+         remote="cy745" revision="thor-24.0" />
+```
+
+同一 `path` 后出现的 `<project>` 会覆盖前面的定义。
 
 ## 拉取上游更新
 
-### 1. 清单仓库
-
-上游新增/删除项目时（频率低）：
+### 清单仓库
 
 ```bash
 ./tools/merge-upstream-manifest.sh
 ```
 
-然后到源码树 `repo sync`。
-
-### 2. 子项目
+### 子项目
 
 ```bash
 cd <源码树>
@@ -69,31 +138,21 @@ repo sync -j8
 绝大多数项目直接指向 `LineageOS/*`，`repo sync` 会自动拉到上游最新；
 我们改过的项目，本地提交会被 rebase 到上游之上。
 
-### 3. 已 fork 的项目
-
-`repo sync` 只会拉我们自己的版本。检查哪些项目需要合并上游：
+### 已 fork 的项目
 
 ```bash
 ./tools/merge-upstream-projects.sh           # 预览
 ./tools/merge-upstream-projects.sh --apply   # 执行
 ```
 
-## 设备树清单的维护
+## 文件清单
 
-设备树仓库列表来自设备树的 `lineage.dependencies`（roomservice 用它动态拉取）。
-为了 `repo sync` 一次到位、构建可复现，我们在 `snippets/thor.xml` 中显式声明了这 7 个仓库。
-
-**注意区分两个层面：**
-
-| 层面 | 变化频率 | 处理方式 |
-|---|---|---|
-| 仓库内容 | 频繁（维护者日常提交）| `revision="lineage-24.0"` 跟踪分支，`repo sync` 自动获取 |
-| 仓库列表 | 很少（一年可能一两次）| 显式声明后需手动更新，用下面的脚本检查 |
-
-定期核对清单与上游依赖链是否一致：
-
-```bash
-./tools/check-device-deps.py
-```
-
-输出 `✅ 完全一致` 表示无需处理；若有差异会直接给出需要增删的 `<project>` 行。
+| 文件 | 说明 |
+|---|---|
+| `default.xml` | 与上游一致，仅末尾多一行 `<include name="snippets/thor.xml" />` |
+| `snippets/thor.xml` | 厂商 blobs + 定制覆盖 |
+| `tools/preflight.sh` | Gate A：零下载预检 |
+| `tools/check-deps.py` | Gate A 子项：依赖闭包验证 |
+| `tools/post-sync-check.sh` | Gate B：编译前完整性检查 |
+| `tools/merge-upstream-manifest.sh` | 合并上游清单 |
+| `tools/merge-upstream-projects.sh` | 合并子项目上游 |
