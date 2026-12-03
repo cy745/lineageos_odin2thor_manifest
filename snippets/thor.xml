@@ -39,6 +39,16 @@
            remote="themuppets"
            revision="lineage-24.0" />
 
+  <!-- 设备专属 vendor。device.mk 第 48 行：
+         $(call inherit-product, vendor/ayn/odin2thor/odin2thor-vendor.mk)
+       BoardConfig.mk 亦有：
+         include vendor/ayn/odin2thor/BoardConfigVendor.mk
+  -->
+  <project path="vendor/ayn/odin2thor"
+           name="proprietary_vendor_ayn_odin2thor"
+           remote="themuppets"
+           revision="lineage-24.0" />
+
   <!--
     ===== 定制仓库覆盖区（暂空）=====
     当我们 fork 并修改某个仓库后，在此追加：
