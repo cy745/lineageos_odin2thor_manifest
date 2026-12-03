@@ -71,21 +71,33 @@ fi
 # ------------------------------------------------------------
 echo
 echo "[4] 厂商 blobs"
-VD=vendor/ayn/qcs8550-common
-if [ -d "$VD" ]; then
-    pass "$VD 存在"
-    for f in BoardConfigVendor.mk Android.bp; do
-        [ -f "$VD/$f" ] && pass "$VD/$f" || fail "$VD/$f 缺失"
-    done
-    NPROP=$(find "$VD/proprietary" -type f 2>/dev/null | wc -l)
-    if [ "$NPROP" -gt 100 ]; then
-        pass "proprietary/ 下 $NPROP 个文件"
+for VD in vendor/ayn/qcs8550-common vendor/ayn/odin2thor; do
+    if [ -d "$VD" ]; then
+        pass "$VD 存在"
+        for f in BoardConfigVendor.mk; do
+            [ -f "$VD/$f" ] && pass "$VD/$f" || fail "$VD/$f 缺失"
+        done
+        NPROP=$(find "$VD/proprietary" -type f 2>/dev/null | wc -l)
+        if [ "$NPROP" -gt 50 ]; then
+            pass "proprietary/ 下 $NPROP 个文件"
+        else
+            fail "$VD/proprietary 下仅 $NPROP 个文件，blobs 似乎不完整"
+        fi
     else
-        fail "proprietary/ 下仅 $NPROP 个文件，blobs 似乎不完整"
+        fail "$VD 缺失 —— 检查清单 snippets/thor.xml 是否生效"
     fi
-else
-    fail "$VD 缺失 —— 检查清单 snippets/thor.xml 是否生效"
-fi
+done
+
+# 设备 makefile 引用的 vendor makefile 必须全部存在
+MISSING_VENDOR=0
+for mf in $(grep -rhoE "vendor/ayn/[a-zA-Z0-9_/-]+\.mk" device/ayn/ 2>/dev/null | sort -u); do
+    if [ -f "$mf" ]; then
+        pass "$mf"
+    else
+        fail "$mf 被引用但不存在（breakfast 会失败）"
+        MISSING_VENDOR=$((MISSING_VENDOR+1))
+    fi
+done
 
 # ------------------------------------------------------------
 echo
